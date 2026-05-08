@@ -39,6 +39,10 @@ pub fn run(name: &str, lib: bool) -> Result<()> {
     }
     fs::write(dir.join(".gitignore"), "/target\n/.kargo\n")?;
 
-    println!("✨ Created {} project `{}`", if lib { "library" } else { "binary" }, name);
+    println!(
+        "✨ Created {} project `{}`",
+        if lib { "library" } else { "binary" },
+        name
+    );
     Ok(())
 }

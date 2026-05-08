@@ -1,6 +1,6 @@
 [package]
 name = "kargo"
-version = "0.0.1"
+version = "0.1.0"
 edition = "2021"
 rust-version = "1.75"
 description = "A fast, modern build tool and package manager for Kotlin — inspired by Cargo and Bun."
@@ -14,8 +14,22 @@ categories = ["command-line-utilities", "development-tools::build-utils"]
 [dependencies]
 clap = { version = "4.5", features = ["derive"] }
 anyhow = "1.0"
+thiserror = "1.0"
 serde = { version = "1.0", features = ["derive"] }
 toml = "0.8"
+quick-xml = { version = "0.36", features = ["serialize"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream"] }
+tokio = { version = "1.40", features = ["rt-multi-thread", "macros", "fs", "io-util", "sync"] }
+futures = "0.3"
+sha1 = "0.10"
+sha2 = "0.10"
+hex = "0.4"
+console = "0.15"
+indicatif = "0.17"
+dirs = "5.0"
+
+[dev-dependencies]
+tempfile = "3.10"
 
 [profile.release]
 lto = true

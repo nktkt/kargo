@@ -1,8 +1,22 @@
+// v0.1: some structs hold fields that aren't yet read by code paths shipping in this
+// release (e.g. ManagedDep::exclusions) but are populated for v0.2 wiring. Loosening
+// the lint at the crate level keeps the public API forward-compatible.
+#![allow(dead_code)]
+
 use anyhow::Result;
 use clap::{Parser, Subcommand};
 
+mod cache;
 mod commands;
+mod coord;
+mod kotlinc;
+mod lockfile;
 mod manifest;
+mod pom;
+mod registry;
+mod resolver;
+mod status;
+mod version;
 
 #[derive(Parser)]
 #[command(

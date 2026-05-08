@@ -47,16 +47,18 @@ That's it. No `settings.gradle.kts`. No `build.gradle.kts`. No wrapper scripts. 
 
 ## Status
 
-> ⚠️ **Experimental — pre-0.1.** The CLI surface compiles and runs, but most subcommands are stubs. See the [Roadmap](./ROADMAP.md).
+> ⚠️ **Experimental — v0.1.** End-to-end builds work for simple Kotlin/JVM projects on macOS and Linux. Edge cases (BOM imports, version ranges, multi-platform) are documented limitations. See the [Roadmap](./ROADMAP.md) for v0.2+.
 
 What works today:
 
 - ✅ `kargo new` / `kargo init` — project scaffolding with `kargo.toml` and `src/main/kotlin` layout
 - ✅ `kargo add` / `kargo remove` — manifest editing
 - ✅ `kargo clean` — removes `target/` and `.kargo/` caches
-- 🚧 `kargo build` / `run` / `test` — wiring up `kotlinc` daemon (in progress)
-- 🚧 `kargo install` — resolver against Maven Central (in progress)
-- 🔮 `kargo publish` / `fmt` / `check` — planned
+- ✅ `kargo install` — Maven Central resolver, BFS + nearest-wins mediation, `kargo.lock`
+- ✅ `kargo build` — invokes `kotlinc`, produces an executable JAR
+- ✅ `kargo run` — auto-installs on first run, builds, then `java -jar`
+- ✅ `kargo test` — compiles tests, runs JUnit 5 console launcher
+- 🔮 `kargo publish` / `fmt` / `check` — planned for v0.4
 
 ## Quickstart
 

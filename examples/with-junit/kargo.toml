@@ -1,0 +1,9 @@
+[package]
+name = "with-junit"
+version = "0.1.0"
+kotlin = "2.0.20"
+jvm_target = "17"
+edition = "2024"
+
+[dev-dependencies]
+"org.junit.jupiter:junit-jupiter" = "5.10.2"

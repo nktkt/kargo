@@ -33,9 +33,15 @@ pub fn run(lib: bool) -> Result<()> {
     .save(&cwd)?;
 
     let entry = if lib {
-        ("src/main/kotlin/Lib.kt", "fun greet(name: String): String = \"Hello, $name!\"\n")
+        (
+            "src/main/kotlin/Lib.kt",
+            "fun greet(name: String): String = \"Hello, $name!\"\n",
+        )
     } else {
-        ("src/main/kotlin/Main.kt", "fun main() {\n    println(\"Hello from kargo!\")\n}\n")
+        (
+            "src/main/kotlin/Main.kt",
+            "fun main() {\n    println(\"Hello from kargo!\")\n}\n",
+        )
     };
     if !cwd.join(entry.0).exists() {
         fs::write(cwd.join(entry.0), entry.1)?;
