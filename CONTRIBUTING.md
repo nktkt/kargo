@@ -44,14 +44,48 @@ Use the body for *why*, not *what*.
 src/
 ├── main.rs         # clap-based CLI entry point
 ├── manifest.rs     # kargo.toml schema (serde)
+├── coord.rs        # Maven coordinate parsing (group:artifact:version)
+├── version.rs      # version constraints and semver-ish ordering
+├── pom.rs          # POM parsing and dependency extraction
+├── resolver.rs     # transitive dependency resolution
+├── lockfile.rs     # kargo.lock reader/writer
+├── cache.rs        # on-disk artifact cache (~/.kargo/cache)
+├── kotlinc.rs      # kotlinc daemon driver
+├── registry.rs     # Maven Central / remote registry client
+├── status.rs       # progress reporting and TTY status lines
 └── commands/
     ├── new.rs      # project scaffolding
+    ├── init.rs     # initialize kargo in existing dir
     ├── add.rs      # manifest editing
-    ├── build.rs    # kotlinc invocation (planned)
-    └── ...         # one file per subcommand
+    ├── remove.rs   # manifest editing
+    ├── build.rs    # kotlinc invocation
+    ├── run.rs      # build + run
+    ├── test.rs     # test runner
+    ├── clean.rs    # wipe build artifacts
+    ├── install.rs  # install dependencies
+    ├── import.rs   # import from existing Gradle/Maven projects
+    ├── watch.rs    # rebuild on file change
+    ├── fmt.rs      # source formatter
+    ├── check.rs    # type-check without producing artifacts
+    └── publish.rs  # publish to a registry
 ```
 
-Future modules under discussion: `resolver/` (Maven Central client), `compile/` (kotlinc daemon driver), `lock/` (lockfile reader/writer).
+One file per subcommand; cross-cutting logic lives in the top-level modules.
+
+## Releasing kargo
+
+- Bump the version in `Cargo.toml`.
+- Update `CHANGELOG.md` with the new release notes.
+- Commit the bump and changelog together.
+- Tag the commit `vX.Y.Z` (matching the Cargo.toml version).
+- Push the tag — `.github/workflows/release.yml` fires automatically and builds the release artifacts.
+
+## Running benchmarks
+
+```bash
+./scripts/bench.sh     # curated bench suite
+cargo bench            # raw criterion harness
+```
 
 ## Decision log
 

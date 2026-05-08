@@ -7,6 +7,67 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-05-08
+
+### Added
+
+- `kargo fmt` / `kargo fmt --check` — runs ktlint (auto-fetched from Maven
+  Central, pinned 1.5.0).
+- `kargo check` / `kargo check -W` — runs detekt (pinned 1.23.7), `-W`
+  enables `--build-upon-default-config --fail-fast`.
+- Custom registry auth: `[[repositories]] auth = "env:VAR"` /
+  `"basic:user:pass"` / `"none"` actually injected into `reqwest` now
+  (Bearer/Basic).
+- SNAPSHOT resolution via `maven-metadata.xml` — for
+  `[[repositories]] snapshots = true`, kargo fetches metadata and rewrites
+  the URL to the timestamped uniqueVersion.
+- `[publish]` table in `kargo.toml`: group, description, url, license
+  (SPDX), scm, developers.
+- `kargo build --release` produces three artifacts:
+  `<name>-<version>.jar`, `<name>-<version>-sources.jar`,
+  `<name>-<version>.pom` (Maven-compatible).
+- `[workspace]` table for multi-module projects: `kargo build` and
+  `kargo install` recurse through `members`.
+- Gradle version catalog (`libs.versions.toml`) reading in `kargo import`
+  — resolves `libs.foo.bar` to `(group, artifact, version)`.
+- New `[tools]` table in `kargo.toml` (parsed; not yet used to override
+  ktlint/detekt versions).
+- **Examples**: `with-publish`, `workspace-multi-module`.
+- **Docs**: `docs/v0.4-features.md`, `docs/publish-prep.md`,
+  `docs/workspace.md`, `docs/fmt-and-check.md`,
+  `docs/snapshot-resolution.md`, `docs/plugins.md` (design only).
+- **Test fixtures**: `tests/fixtures/gradle/{simple-jvm-app, library,
+  mixed-comments, with-version-catalog}`,
+  `tests/fixtures/version-catalog/`.
+
+### Changed
+
+- **API**: `Manifest`, `Package` now derive `Default` (workspace roots have
+  no `[package]`).
+- **API**: `Registry::new_with_auth(base_url, Credential, serves_snapshots)`
+  replaces the single-arg constructor's role; `Registry::new` still builds
+  a no-auth Central client.
+- Add `zip` crate dep (was previously dev-dep only via criterion); used
+  for sources JAR.
+- **API**: `commands::fmt::run(check: bool)` now accepts the `--check`
+  flag.
+- **API**: `commands::check::run(warnings_as_errors: bool)` accepts `-W`.
+
+### Known limitations
+
+These are tracked for future releases and are explicitly out of scope for
+0.4 (deferred to 0.5):
+
+- No GPG signing of release artifacts.
+- No automatic upload to Maven Central / Sonatype OSSRH.
+- No javadoc JAR (needs Dokka integration).
+- Workspace members: no path dependencies, no shared lockfile.
+- Compiler daemon: still designed but not implemented.
+- Per-source-file fingerprint: still whole-package.
+- KMP / Native targets.
+- The `[tools]` table is parsed but ktlint/detekt versions aren't yet
+  pinned per-project.
+
 ## [0.3.0] - 2026-05-08
 
 ### Added
@@ -186,7 +247,8 @@ These are tracked for future releases and are explicitly out of scope for 0.1:
 - `ROADMAP.md` outlining the v0.1 through v1.0 milestones.
 - Dual MIT / Apache-2.0 license.
 
-[Unreleased]: https://github.com/nktkt/kargo/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/nktkt/kargo/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/nktkt/kargo/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/nktkt/kargo/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/nktkt/kargo/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/nktkt/kargo/compare/v0.0.1...v0.1.0

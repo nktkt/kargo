@@ -14,6 +14,7 @@ mod kotlinc;
 mod lockfile;
 mod manifest;
 mod pom;
+mod publish;
 mod registry;
 mod resolver;
 mod status;
@@ -104,9 +105,17 @@ enum Command {
     /// Remove build artifacts
     Clean,
     /// Format Kotlin sources via ktlint/ktfmt
-    Fmt,
-    /// Lint sources
-    Check,
+    Fmt {
+        /// Check formatting without modifying files; exit non-zero if any file would change
+        #[arg(long)]
+        check: bool,
+    },
+    /// Lint sources via detekt
+    Check {
+        /// Treat detekt findings as errors (--build-upon-default-config --fail-fast)
+        #[arg(short = 'W', long = "warnings-as-errors")]
+        warnings_as_errors: bool,
+    },
     /// Import a Gradle build.gradle.kts and produce a kargo.toml
     Import {
         /// Path to build.gradle.kts (defaults to ./build.gradle.kts)
@@ -184,8 +193,8 @@ fn run() -> Result<()> {
         Command::Remove { coord } => commands::remove::run(&coord),
         Command::Install => commands::install::run(),
         Command::Clean => commands::clean::run(),
-        Command::Fmt => commands::fmt::run(),
-        Command::Check => commands::check::run(),
+        Command::Fmt { check } => commands::fmt::run(check),
+        Command::Check { warnings_as_errors } => commands::check::run(warnings_as_errors),
         Command::Import { path, force } => commands::import::run(path.as_deref(), force),
         Command::Publish { registry } => commands::publish::run(&registry),
     }

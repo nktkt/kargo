@@ -81,20 +81,41 @@ Legend: ✅ done · 🚧 in progress · 🔮 planned · ❓ under discussion
 
 | Area | Item | Status |
 |---|---|---|
-| Build | Compiler daemon (in-session JVM child) | 🔮 |
-| Registry | Custom registry auth header injection | 🔮 |
-| Resolver | SNAPSHOT `maven-metadata.xml` resolver | 🔮 |
+| Registry | Custom registry auth header injection (`env:VAR`, `basic:user:pass`) | ✅ |
+| Resolver | SNAPSHOT `maven-metadata.xml` resolution | ✅ |
+| Import | Gradle version catalog (`libs.versions.toml`) reading in `kargo import` | ✅ |
+| Quality | `kargo fmt` (ktlint integration) | ✅ |
+| Quality | `kargo check` (detekt integration) | ✅ |
+| Publish | `kargo build --release` produces sources JAR and `pom.xml` | ✅ |
+| Publish | `[publish]` table in `kargo.toml` (description, url, license, scm, developers) | ✅ |
+| Workspaces | `[workspace]` table — multi-module detection (build serially, no shared lock) | ✅ |
+| Plugin API | `docs/plugins.md` (design only) | ✅ |
+| Publish | Sign artifacts (GPG) | 🔮 |
+| Publish | Upload to Maven Central via Sonatype | 🔮 |
+| Publish | Javadoc JAR (needs dokka) | 🔮 |
+| Workspaces | Workspace shared lockfile | 🔮 |
+| Workspaces | Path dependencies between workspace members | 🔮 |
+| Build | Compiler daemon (live impl) | 🔮 |
 | Build | Per-source-file content fingerprint | 🔮 |
 | Multiplatform | KMP / Native (deferred) | 🔮 |
-| Import | Gradle version catalog reading | 🔮 |
-| Publish | Generate POM from `kargo.toml` | 🔮 |
-| Publish | Sign artifacts (GPG) and upload to Maven Central via Sonatype | 🔮 |
-| Publish | Sources & javadoc JARs | 🔮 |
-| Workspaces | Multi-module projects (workspace manifest, shared lockfile) | 🔮 |
-| Plugin API | Sketch a stable plugin interface (likely WASM-based) | 🔮 |
-| Quality | `kargo fmt` (ktlint/ktfmt) and `kargo check` (detekt) | 🔮 |
 
-**Exit criteria:** a real Kotlin library can be authored, tested, and published to Maven Central using only kargo.
+**Exit criteria:** a real Kotlin library can be authored, tested, formatted, linted, and packaged (with sources JAR + POM) using only kargo. Maven Central upload lands in v0.5.
+
+---
+
+## v0.5 — "It publishes for real, and compiles fast"
+
+**Theme:** ship the deferred v0.4 publish and performance items.
+
+| Area | Item | Status |
+|---|---|---|
+| Build | Compiler daemon (live) | 🔮 |
+| Publish | Maven Central upload (sign + stage + close) | 🔮 |
+| Publish | Javadoc JAR via dokka | 🔮 |
+| Workspaces | Workspace path deps + shared lockfile | 🔮 |
+| Build | Per-source-file fingerprint | 🔮 |
+
+**Exit criteria:** a real Kotlin library can be published to Maven Central end-to-end with `kargo publish`, and incremental rebuilds use a live compiler daemon.
 
 ---
 

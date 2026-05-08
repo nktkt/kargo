@@ -22,8 +22,9 @@ pub struct ManifestParseError {
     pub kind: String,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, Default)]
 pub struct Manifest {
+    #[serde(default)]
     pub package: Package,
     #[serde(default)]
     pub dependencies: BTreeMap<String, String>,
@@ -31,11 +32,48 @@ pub struct Manifest {
     pub dev_dependencies: BTreeMap<String, String>,
     #[serde(default)]
     pub repositories: Vec<Repository>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub publish: Option<PublishMetadata>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workspace: Option<Workspace>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub tools: BTreeMap<String, String>,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
-pub struct Package {
+#[derive(Debug, Serialize, Deserialize, Default, Clone)]
+pub struct PublishMetadata {
+    #[serde(default)]
+    pub group: Option<String>,
+    #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default)]
+    pub url: Option<String>,
+    /// SPDX license identifier (Apache-2.0, MIT, BSD-3-Clause, GPL-3.0, MPL-2.0).
+    #[serde(default)]
+    pub license: Option<String>,
+    #[serde(default)]
+    pub scm: Option<String>,
+    #[serde(default)]
+    pub developers: Vec<Developer>,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct Developer {
     pub name: String,
+    #[serde(default)]
+    pub email: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct Workspace {
+    pub members: Vec<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize, Default)]
+pub struct Package {
+    #[serde(default)]
+    pub name: String,
+    #[serde(default = "default_version")]
     pub version: String,
     #[serde(default = "default_kotlin")]
     pub kotlin: String,
@@ -43,6 +81,10 @@ pub struct Package {
     pub jvm_target: Option<String>,
     #[serde(default)]
     pub edition: Option<String>,
+}
+
+fn default_version() -> String {
+    "0.0.0".into()
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]

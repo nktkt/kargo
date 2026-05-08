@@ -20,9 +20,7 @@ pub fn run(name: &str, lib: bool) -> Result<()> {
             jvm_target: Some("17".into()),
             edition: Some("2024".into()),
         },
-        dependencies: Default::default(),
-        dev_dependencies: Default::default(),
-        repositories: Vec::new(),
+        ..Default::default()
     };
     manifest.save(dir)?;
 

@@ -17,6 +17,31 @@ pub fn run(release: bool) -> Result<()> {
 pub fn run_with(release: bool, force: bool) -> Result<()> {
     let cwd = env::current_dir()?;
     let manifest = Manifest::load(&cwd).context("not inside a kargo package")?;
+
+    // Workspace dispatch: if [workspace] is present, recurse into each member.
+    if let Some(ws) = manifest.workspace.clone() {
+        crate::status::line(
+            "Workspace",
+            console::Color::Cyan,
+            format!("{} members", ws.members.len()),
+        );
+        let original = env::current_dir()?;
+        for member in &ws.members {
+            let member_dir = cwd.join(member);
+            if !member_dir.join("kargo.toml").exists() {
+                anyhow::bail!(
+                    "workspace member `{member}` has no kargo.toml at {}",
+                    member_dir.display()
+                );
+            }
+            env::set_current_dir(&member_dir)?;
+            let result = run_with(release, force);
+            env::set_current_dir(&original)?;
+            result?;
+        }
+        return Ok(());
+    }
+
     let lock = ensure_lock(&cwd)?;
 
     let profile = if release { "release" } else { "dev" };
@@ -70,6 +95,29 @@ pub fn run_with(release: bool, force: bool) -> Result<()> {
 
     // Persist the fingerprint after a successful build.
     current_fp.write(&fingerprint_path)?;
+
+    // On --release, also produce sources JAR + pom.xml for publishing.
+    if release {
+        let src_dir = cwd.join("src/main/kotlin");
+        let sources_jar = crate::publish::sources_jar_path(
+            &target_dir,
+            &manifest.package.name,
+            &manifest.package.version,
+        );
+        if let Err(e) = crate::publish::build_sources_jar(&src_dir, &sources_jar) {
+            status::warn(format!("sources jar generation failed: {e}"));
+        } else {
+            eprintln!("        Sources: {}", sources_jar.display());
+        }
+        let pom_xml = crate::publish::render_pom(&manifest, Some(&lock));
+        let pom_path = crate::publish::pom_path(
+            &target_dir,
+            &manifest.package.name,
+            &manifest.package.version,
+        );
+        std::fs::write(&pom_path, pom_xml).context("writing pom.xml")?;
+        eprintln!("        POM:     {}", pom_path.display());
+    }
 
     let elapsed = start.elapsed();
     status::finished(format!(

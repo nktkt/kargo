@@ -1,0 +1,2 @@
+[workspace]
+members = ["greeter-lib", "greeter-app"]

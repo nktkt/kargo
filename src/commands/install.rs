@@ -15,6 +15,18 @@ pub fn run() -> Result<()> {
     let cwd = env::current_dir()?;
     let manifest = Manifest::load(&cwd).context("not inside a kargo package")?;
 
+    // Workspace dispatch.
+    if let Some(ws) = manifest.workspace.clone() {
+        let original = env::current_dir()?;
+        for member in &ws.members {
+            env::set_current_dir(cwd.join(member))?;
+            let result = run();
+            env::set_current_dir(&original)?;
+            result?;
+        }
+        return Ok(());
+    }
+
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?;

@@ -47,7 +47,7 @@ That's it. No `settings.gradle.kts`. No `build.gradle.kts`. No wrapper scripts. 
 
 ## Status
 
-> 🚧 v0.3 — kargo import, test filters, --force, miette errors.
+> 🚧 v0.4 — kargo fmt/check, [publish], workspaces, version catalog import.
 
 What works today:
 
@@ -69,7 +69,13 @@ What works today:
 - ✅ Fingerprint-based incremental — catches source deletion, classpath swaps
 - ✅ miette diagnostics — Cargo-style file/line/column on kargo.toml errors
 - ✅ Concurrent install lock — fd-lock advisory; safe shared cache
-- 🔮 `kargo publish` / `fmt` / `check` — planned for v0.4
+- ✅ `kargo fmt` / `kargo check` — ktlint + detekt, auto-fetched from Maven Central
+- ✅ `kargo build --release` — produces JAR, sources JAR, and pom.xml for publishing
+- ✅ `[publish]` and `[workspace]` tables in kargo.toml
+- ✅ Custom registry auth — `auth = "env:VAR"` Bearer/Basic
+- ✅ SNAPSHOT resolution via maven-metadata.xml
+- ✅ Gradle version catalog (`libs.versions.toml`) in `kargo import`
+- 🔮 GPG signing & Maven Central upload — planned for v0.5
 
 ## Quickstart
 
@@ -136,6 +142,14 @@ kargo build --watch
 cd existing-gradle-project/
 kargo import
 kargo run
+```
+
+### Quickstart — publish-ready artifacts
+
+```bash
+# Add [publish] to kargo.toml then:
+kargo build --release
+ls target/release/  # foo.jar  foo-0.1.0-sources.jar  foo-0.1.0.pom
 ```
 
 ## How it compares

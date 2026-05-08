@@ -1,12 +1,78 @@
 use anyhow::{anyhow, bail, Context, Result};
 use once_cell::sync::Lazy;
 use regex::Regex;
+use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::env;
 use std::path::{Path, PathBuf};
 
 use crate::manifest::{Manifest, Package, MANIFEST_FILE};
 use crate::status;
+
+#[derive(Debug, Deserialize)]
+pub struct VersionCatalog {
+    #[serde(default)]
+    pub versions: BTreeMap<String, String>,
+    #[serde(default)]
+    pub libraries: BTreeMap<String, CatalogLibrary>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+pub enum CatalogLibrary {
+    Module {
+        module: String,
+        #[serde(flatten)]
+        version: CatalogVersion,
+    },
+    Split {
+        group: String,
+        name: String,
+        #[serde(flatten)]
+        version: CatalogVersion,
+    },
+}
+
+#[derive(Debug, Deserialize, Clone)]
+pub struct CatalogVersion {
+    #[serde(default)]
+    pub version: Option<VersionField>,
+}
+
+#[derive(Debug, Deserialize, Clone)]
+#[serde(untagged)]
+pub enum VersionField {
+    Literal(String),
+    Reference {
+        #[serde(default)]
+        #[serde(rename = "ref")]
+        ref_: Option<String>,
+    },
+}
+
+impl VersionCatalog {
+    /// Resolve an alias like "ktor-server-core" to (group, artifact, version).
+    pub fn resolve(&self, alias: &str) -> Option<(String, String, String)> {
+        let lib = self.libraries.get(alias)?;
+        let (group, artifact) = match lib {
+            CatalogLibrary::Module { module, .. } => {
+                let (g, a) = module.split_once(':')?;
+                (g.to_string(), a.to_string())
+            }
+            CatalogLibrary::Split { group, name, .. } => (group.clone(), name.clone()),
+        };
+        let v = match lib {
+            CatalogLibrary::Module { version, .. } | CatalogLibrary::Split { version, .. } => {
+                match version.version.as_ref()? {
+                    VersionField::Literal(s) => s.clone(),
+                    VersionField::Reference { ref_: Some(k) } => self.versions.get(k)?.clone(),
+                    VersionField::Reference { ref_: None } => return None,
+                }
+            }
+        };
+        Some((group, artifact, v))
+    }
+}
 
 // Top-level: `kotlin("jvm") version "2.0.20"` (with optional whitespace and apply false).
 static KOTLIN_PLUGIN_RE: Lazy<Regex> =
@@ -19,6 +85,14 @@ static VERSION_RE: Lazy<Regex> =
 // `jvmToolchain(17)`.
 static JVM_TOOLCHAIN_RE: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"jvmToolchain\s*\(\s*(\d+)\s*\)").unwrap());
+
+// Version catalog reference: `<config>(libs.foo.bar)`.
+static DEP_CATALOG_RE: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(
+        r#"(?m)^\s*(implementation|api|testImplementation|runtimeOnly|compileOnly)\s*\(\s*libs\.([a-zA-Z0-9_.-]+)\s*\)"#,
+    )
+    .unwrap()
+});
 
 // `<config>("group:artifact:version")` and `<config>("group", "artifact", "version")`.
 static DEP_SINGLE_RE: Lazy<Regex> = Lazy::new(|| {
@@ -88,6 +162,35 @@ pub fn run(input: Option<&str>, force: bool) -> Result<()> {
         record_dep(&mut deps, &mut dev_deps, &cap[1], &cap[2], &cap[3], &cap[4]);
     }
 
+    // Resolve `libs.foo.bar` references against gradle/libs.versions.toml,
+    // or libs.versions.toml in the same dir as build.gradle.kts.
+    let parent = path.parent().unwrap_or(Path::new("."));
+    let candidates = [
+        parent.join("gradle/libs.versions.toml"),
+        parent.join("libs.versions.toml"),
+    ];
+    let catalog: Option<VersionCatalog> = candidates
+        .iter()
+        .filter(|p| p.exists())
+        .find_map(|p| std::fs::read_to_string(p).ok())
+        .and_then(|raw| toml::from_str::<VersionCatalog>(&raw).ok());
+
+    for cap in DEP_CATALOG_RE.captures_iter(&stripped) {
+        let config = &cap[1];
+        let accessor = &cap[2]; // "ktor.server.core"
+        let alias = accessor.replace('.', "-"); // "ktor-server-core"
+        match catalog.as_ref().and_then(|c| c.resolve(&alias)) {
+            Some((g, a, v)) => {
+                record_dep(&mut deps, &mut dev_deps, config, &g, &a, &v);
+            }
+            None => {
+                status::warn(format!(
+                    "version catalog reference `libs.{accessor}` could not be resolved (no libs.versions.toml or alias missing); skipped"
+                ));
+            }
+        }
+    }
+
     // Warn on unsupported forms (libs.foo, kotlin("stdlib"), etc.).
     for line in stripped.lines() {
         let trimmed = line.trim_start();
@@ -100,7 +203,11 @@ pub fn run(input: Option<&str>, force: bool) -> Result<()> {
         ]
         .iter()
         .any(|p| trimmed.starts_with(p));
-        if starts_dep && !DEP_SINGLE_RE.is_match(line) && !DEP_TRIPLED_RE.is_match(line) {
+        if starts_dep
+            && !DEP_SINGLE_RE.is_match(line)
+            && !DEP_TRIPLED_RE.is_match(line)
+            && !DEP_CATALOG_RE.is_match(line)
+        {
             status::warn(format!("unsupported dependency form, skipped: {trimmed}"));
         }
     }
@@ -115,7 +222,7 @@ pub fn run(input: Option<&str>, force: bool) -> Result<()> {
         },
         dependencies: deps,
         dev_dependencies: dev_deps,
-        repositories: Vec::new(),
+        ..Default::default()
     };
     manifest.save(&cwd)?;
 
