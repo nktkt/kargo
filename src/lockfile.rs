@@ -49,33 +49,36 @@ impl Lockfile {
         Ok(())
     }
 
-    pub fn from_resolved(resolved: &[Resolved], registry_url: &str) -> Self {
-        let mut package: Vec<LockedPackage> = resolved
-            .iter()
-            .map(|r| {
-                let mut deps: Vec<String> =
-                    r.direct_dependencies.iter().map(|c| c.lock_ref()).collect();
-                deps.sort();
-                deps.dedup();
-                LockedPackage {
-                    name: format!("{}:{}", r.coord.group, r.coord.artifact),
-                    version: r.coord.version.clone(),
-                    sha1: None,
-                    sha256: None,
-                    url: format!(
-                        "{}/{}",
-                        registry_url.trim_end_matches('/'),
-                        r.coord.relative_path("jar", None)
-                    ),
-                    dependencies: deps,
-                }
-            })
-            .collect();
+    pub fn from_resolved(
+        resolved: &[Resolved],
+        registry_url: &str,
+        hashes: &std::collections::HashMap<Coord, String>,
+    ) -> anyhow::Result<Self> {
+        let mut package: Vec<LockedPackage> = Vec::with_capacity(resolved.len());
+        for r in resolved {
+            let mut deps: Vec<String> =
+                r.direct_dependencies.iter().map(|c| c.lock_ref()).collect();
+            deps.sort();
+            deps.dedup();
+            let url = format!(
+                "{}/{}",
+                registry_url.trim_end_matches('/'),
+                r.coord.relative_path("jar", None)?
+            );
+            package.push(LockedPackage {
+                name: format!("{}:{}", r.coord.group, r.coord.artifact),
+                version: r.coord.version.clone(),
+                sha1: None,
+                sha256: hashes.get(&r.coord).cloned(),
+                url,
+                dependencies: deps,
+            });
+        }
         package.sort_by(|a, b| (&a.name, &a.version).cmp(&(&b.name, &b.version)));
-        Self {
+        Ok(Self {
             version: SCHEMA_VERSION,
             package,
-        }
+        })
     }
 
     pub fn packages_for(&self, coord: &Coord) -> Option<&LockedPackage> {

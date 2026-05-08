@@ -16,7 +16,7 @@ pub fn maven_dir() -> Result<PathBuf> {
 }
 
 pub fn artifact_path(coord: &Coord, extension: &str, classifier: Option<&str>) -> Result<PathBuf> {
-    let rel = coord.relative_path(extension, classifier);
+    let rel = coord.relative_path(extension, classifier)?;
     Ok(maven_dir()?.join(rel))
 }
 
@@ -24,4 +24,25 @@ pub async fn ensure_dir(path: &Path) -> Result<()> {
     tokio::fs::create_dir_all(path)
         .await
         .with_context(|| format!("failed to create {}", path.display()))
+}
+
+/// Atomic write: writes to a sibling temp file then renames into place.
+/// Crash-safe within a single filesystem; concurrent writers race but each
+/// final state is fully-formed.
+pub async fn atomic_write(path: &Path, bytes: Vec<u8>) -> Result<()> {
+    let path = path.to_path_buf();
+    tokio::task::spawn_blocking(move || -> Result<()> {
+        let dir = path
+            .parent()
+            .ok_or_else(|| anyhow!("path has no parent: {}", path.display()))?;
+        std::fs::create_dir_all(dir)?;
+        let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
+        std::io::Write::write_all(&mut tmp, &bytes)?;
+        tmp.as_file().sync_all()?;
+        tmp.persist(&path)
+            .map_err(|e| anyhow!("failed to persist {}: {}", path.display(), e.error))?;
+        Ok(())
+    })
+    .await??;
+    Ok(())
 }

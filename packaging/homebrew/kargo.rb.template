@@ -1,0 +1,36 @@
+class Kargo < Formula
+  desc "Fast, modern build tool and package manager for Kotlin"
+  homepage "https://github.com/nktkt/kargo"
+  version "__VERSION__"
+  license "MIT OR Apache-2.0"
+
+  on_macos do
+    on_arm do
+      url "__URL_DARWIN_ARM64__"
+      sha256 "__SHA256_DARWIN_ARM64__"
+    end
+    on_intel do
+      url "__URL_DARWIN_X86_64__"
+      sha256 "__SHA256_DARWIN_X86_64__"
+    end
+  end
+
+  on_linux do
+    on_arm do
+      url "__URL_LINUX_AARCH64__"
+      sha256 "__SHA256_LINUX_AARCH64__"
+    end
+    on_intel do
+      url "__URL_LINUX_X86_64__"
+      sha256 "__SHA256_LINUX_X86_64__"
+    end
+  end
+
+  def install
+    bin.install "kargo"
+  end
+
+  test do
+    assert_match "kargo", shell_output("#{bin}/kargo --version")
+  end
+end

@@ -35,8 +35,9 @@ impl Registry {
         Self::new(DEFAULT_REPO)
     }
 
-    fn url(&self, coord: &Coord, ext: &str, classifier: Option<&str>) -> String {
-        format!("{}/{}", self.base_url, coord.relative_path(ext, classifier))
+    fn url(&self, coord: &Coord, ext: &str, classifier: Option<&str>) -> Result<String> {
+        let rel = coord.relative_path(ext, classifier)?;
+        Ok(format!("{}/{}", self.base_url, rel))
     }
 
     /// Fetch a POM file. Cached locally; verified by SHA-1 sidecar when present.
@@ -45,35 +46,34 @@ impl Registry {
         if let Ok(s) = tokio::fs::read_to_string(&path).await {
             return Ok(s);
         }
-        if let Some(parent) = path.parent() {
-            cache::ensure_dir(parent).await?;
-        }
-        let url = self.url(coord, "pom", None);
+        let url = self.url(coord, "pom", None)?;
         let body = self.fetch_text(&url).await?;
         // Verify sha1 if available; non-fatal if sidecar missing.
         if let Ok(expected) = self.fetch_sha1(coord, "pom", None).await {
             verify_sha1(&expected, body.as_bytes())
                 .with_context(|| format!("sha1 mismatch for {url}"))?;
         }
-        tokio::fs::write(&path, &body).await?;
+        cache::atomic_write(&path, body.clone().into_bytes()).await?;
         Ok(body)
     }
 
-    pub async fn fetch_jar(&self, coord: &Coord) -> Result<std::path::PathBuf> {
+    /// Fetch a JAR. Returns (path, sha256) — the sha256 is computed locally
+    /// over the verified bytes and surfaced to lockfile generation.
+    pub async fn fetch_jar(&self, coord: &Coord) -> Result<(std::path::PathBuf, String)> {
         let path = cache::artifact_path(coord, "jar", None)?;
         if path.exists() {
-            return Ok(path);
+            // Already cached: hash the on-disk bytes for the lockfile.
+            let bytes = tokio::fs::read(&path).await?;
+            return Ok((path, sha256_hex(&bytes)));
         }
-        if let Some(parent) = path.parent() {
-            cache::ensure_dir(parent).await?;
-        }
-        let url = self.url(coord, "jar", None);
+        let url = self.url(coord, "jar", None)?;
         let bytes = self.fetch_bytes(&url).await?;
         if let Ok(expected) = self.fetch_sha1(coord, "jar", None).await {
             verify_sha1(&expected, &bytes).with_context(|| format!("sha1 mismatch for {url}"))?;
         }
-        tokio::fs::write(&path, &bytes).await?;
-        Ok(path)
+        let sha = sha256_hex(&bytes);
+        cache::atomic_write(&path, bytes).await?;
+        Ok((path, sha))
     }
 
     pub async fn fetch_sha1(
@@ -82,7 +82,7 @@ impl Registry {
         ext: &str,
         classifier: Option<&str>,
     ) -> Result<String> {
-        let url = format!("{}.sha1", self.url(coord, ext, classifier));
+        let url = format!("{}.sha1", self.url(coord, ext, classifier)?);
         let raw = self.fetch_text(&url).await?;
         Ok(parse_sha1_sidecar(&raw))
     }

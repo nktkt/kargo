@@ -10,3 +10,4 @@ pub mod publish;
 pub mod remove;
 pub mod run;
 pub mod test;
+pub mod watch;

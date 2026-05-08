@@ -31,14 +31,22 @@ Legend: ✅ done · 🚧 in progress · 🔮 planned · ❓ under discussion
 
 | Area | Item | Status |
 |---|---|---|
-| Build | Kotlin compiler daemon integration (persistent JVM) | 🔮 |
-| Build | Incremental compilation (per-file dirty tracking) | 🔮 |
-| Test | JUnit 5 runner with parallel execution | 🔮 |
-| Test | `kargo test <filter>` with regex/substring matching | 🔮 |
-| Distrib | Prebuilt binaries via GitHub Releases (mac/linux × x64/arm64) | 🔮 |
-| Distrib | Homebrew tap (`brew install nktkt/tap/kargo`) | 🔮 |
-| DX | `--watch` mode for `build` / `test` / `run` | 🔮 |
-| Perf | Benchmark suite vs Gradle/Maven on representative projects | 🔮 |
+| Build | Incremental rebuild via mtime check | ✅ |
+| Build | Kotlin compiler daemon (deferred — design doc at `docs/daemon-protocol.md`) | 🔮 |
+| Build | True per-file incremental compilation (still whole-package) | 🔮 |
+| Cache | Atomic writes for cache files | ✅ |
+| Cache | Lockfile sha256 population | ✅ |
+| Resolver | SNAPSHOT version parsing (resolution best-effort) | ✅ |
+| Resolver | Stdlib classpath dedup | ✅ |
+| Resolver | Resolver mediation fixes | ✅ |
+| Security | Path-traversal hardening | ✅ |
+| Test | `kargo test <pattern>` regex filter | 🔮 |
+| Test | JUnit 5 advanced filters (`--include-tag`, `--method`) | 🔮 |
+| Distrib | Prebuilt binaries via GitHub Actions release workflow (workflow ready, activates on tag) | ✅ |
+| Distrib | Homebrew formula template | ✅ |
+| DX | `--watch` mode (notify-debouncer-mini) | ✅ |
+| DX | Watch mode `--clear` flag | 🔮 |
+| Perf | criterion benchmark suite (`parser_bench`, `resolver_bench`) | ✅ |
 
 **Exit criteria:** a small library rebuilds incrementally in under 500 ms; full clean build beats Gradle on a no-cache run.
 
@@ -50,11 +58,13 @@ Legend: ✅ done · 🚧 in progress · 🔮 planned · ❓ under discussion
 
 | Area | Item | Status |
 |---|---|---|
-| Multiplatform | JVM + Kotlin/Native targets | 🔮 |
+| Build | Compiler daemon (the real fast-build feature) | 🔮 |
+| Build | Per-file fingerprint | 🔮 |
+| Multiplatform | JVM + Kotlin/Native targets (KMP, Native) | 🔮 |
 | Multiplatform | Source-set hierarchy in `kargo.toml` (`[targets.jvm]`, `[targets.native]`) | 🔮 |
 | Import | `kargo import` reads `build.gradle.kts` and produces a `kargo.toml` | 🔮 |
 | Import | Read Gradle version catalogs (`libs.versions.toml`) | 🔮 |
-| Registry | Custom registries (private Nexus/Artifactory) | 🔮 |
+| Registry | Custom registries with auth (private Nexus/Artifactory) | 🔮 |
 | Registry | Authentication (env vars, `~/.kargo/credentials`) | 🔮 |
 | Android | ❓ Investigate AGP interop — likely deferred to v0.5+ | ❓ |
 

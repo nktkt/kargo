@@ -85,22 +85,26 @@ async fn install_async(manifest: &Manifest, cwd: &std::path::Path) -> Result<()>
 
     use futures::stream::{self, StreamExt};
     let registry_for_fetch = registry.clone();
-    let results: Vec<Result<()>> = stream::iter(to_fetch)
+    let results: Vec<Result<(crate::coord::Coord, String)>> = stream::iter(to_fetch)
         .map(|coord| {
             let reg = registry_for_fetch.clone();
             async move {
                 status::downloading(format!("{}", coord));
-                reg.fetch_jar(&coord).await.map(|_| ())
+                let (_, sha) = reg.fetch_jar(&coord).await?;
+                Ok((coord, sha))
             }
         })
         .buffer_unordered(6)
         .collect()
         .await;
+    let mut hashes: std::collections::HashMap<crate::coord::Coord, String> =
+        std::collections::HashMap::new();
     for r in results {
-        r?;
+        let (coord, sha) = r?;
+        hashes.insert(coord, sha);
     }
 
-    let lock = Lockfile::from_resolved(&resolved, DEFAULT_REPO);
+    let lock = Lockfile::from_resolved(&resolved, DEFAULT_REPO, &hashes)?;
     lock.save(cwd)?;
 
     status::finished(format!("{} packages locked", lock.package.len()));

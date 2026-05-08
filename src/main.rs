@@ -52,9 +52,15 @@ enum Command {
         /// Build with optimizations
         #[arg(long)]
         release: bool,
+        /// Re-run on every source change
+        #[arg(long)]
+        watch: bool,
     },
     /// Build and run the binary target
     Run {
+        /// Re-run on every source change
+        #[arg(long)]
+        watch: bool,
         /// Arguments forwarded to the program
         #[arg(last = true)]
         args: Vec<String>,
@@ -63,6 +69,9 @@ enum Command {
     Test {
         /// Optional filter on test names
         filter: Option<String>,
+        /// Re-run on every source change
+        #[arg(long)]
+        watch: bool,
     },
     /// Add a dependency to kargo.toml
     Add {
@@ -98,9 +107,27 @@ fn main() -> Result<()> {
     match cli.command {
         Command::New { name, lib } => commands::new::run(&name, lib),
         Command::Init { lib } => commands::init::run(lib),
-        Command::Build { release } => commands::build::run(release),
-        Command::Run { args } => commands::run::run(&args),
-        Command::Test { filter } => commands::test::run(filter.as_deref()),
+        Command::Build { release, watch } => {
+            if watch {
+                commands::watch::run(commands::watch::WatchAction::Build)
+            } else {
+                commands::build::run(release)
+            }
+        }
+        Command::Run { args, watch } => {
+            if watch {
+                commands::watch::run(commands::watch::WatchAction::Run)
+            } else {
+                commands::run::run(&args)
+            }
+        }
+        Command::Test { filter, watch } => {
+            if watch {
+                commands::watch::run(commands::watch::WatchAction::Test)
+            } else {
+                commands::test::run(filter.as_deref())
+            }
+        }
         Command::Add { coord, dev } => commands::add::run(&coord, dev),
         Command::Remove { coord } => commands::remove::run(&coord),
         Command::Install => commands::install::run(),

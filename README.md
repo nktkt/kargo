@@ -47,7 +47,7 @@ That's it. No `settings.gradle.kts`. No `build.gradle.kts`. No wrapper scripts. 
 
 ## Status
 
-> ⚠️ **Experimental — v0.1.** End-to-end builds work for simple Kotlin/JVM projects on macOS and Linux. Edge cases (BOM imports, version ranges, multi-platform) are documented limitations. See the [Roadmap](./ROADMAP.md) for v0.2+.
+> 🚧 **v0.2 — incremental rebuild, --watch, SNAPSHOT support.** End-to-end builds work for simple Kotlin/JVM projects on macOS and Linux. Edge cases (BOM imports, version ranges, multi-platform) are documented limitations. See the [Roadmap](./ROADMAP.md) for v0.2+.
 
 What works today:
 
@@ -58,6 +58,11 @@ What works today:
 - ✅ `kargo build` — invokes `kotlinc`, produces an executable JAR
 - ✅ `kargo run` — auto-installs on first run, builds, then `java -jar`
 - ✅ `kargo test` — compiles tests, runs JUnit 5 console launcher
+- ✅ `kargo build --watch` / `run --watch` / `test --watch` — file-watching rebuild loop
+- ✅ Incremental rebuild — `Fresh` short-circuit skips unchanged work
+- ✅ SNAPSHOT version support — resolves `-SNAPSHOT` artifacts from configured repositories
+- ✅ Lockfile sha256 — content-addressed integrity checks in `kargo.lock`
+- ✅ Path-traversal hardening — archive extraction rejects unsafe entry paths
 - 🔮 `kargo publish` / `fmt` / `check` — planned for v0.4
 
 ## Quickstart
@@ -113,16 +118,24 @@ name = "central"
 url  = "https://repo.maven.apache.org/maven2"
 ```
 
+### Quickstart — watch mode
+
+```bash
+kargo build --watch
+```
+
 ## How it compares
 
 | | **kargo** | Gradle | Maven |
 |---|---|---|---|
-| Cold start | ~10 ms (native) | 2–10 s (JVM + daemon) | 1–3 s |
+| Cold start | ~10 ms (native)[^cold-start] | 2–10 s (JVM + daemon) | 1–3 s |
 | Manifest format | TOML | Kotlin/Groovy DSL | XML |
 | Lockfile | yes (default) | opt-in | no |
 | Plugin ecosystem | minimal (by design) | huge | mature |
 | Multiplatform | first-class | first-class | limited |
 | Written in | Rust | Java/Groovy | Java |
+
+[^cold-start]: incremental no-op rebuild: <100ms with `Fresh` short-circuit; first-build still pays kotlinc JVM startup until the daemon lands in v0.3.
 
 ## Roadmap
 

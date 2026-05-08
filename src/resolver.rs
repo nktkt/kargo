@@ -71,6 +71,22 @@ impl Resolver {
 
         while !frontier.is_empty() {
             depth_marker += 1;
+            // Dedup the layer by Coord (prevents two same-layer nodes both spawning
+            // a fetch task) — keep the one with smaller order at equal depth.
+            {
+                let mut by_coord: HashMap<Coord, Node> = HashMap::new();
+                for n in frontier.drain(..) {
+                    by_coord
+                        .entry(n.coord.clone())
+                        .and_modify(|e| {
+                            if n.order < e.order {
+                                *e = n.clone();
+                            }
+                        })
+                        .or_insert(n);
+                }
+                frontier = by_coord.into_values().collect();
+            }
             // Within a layer, fetch all POMs concurrently (capped via FuturesUnordered).
             let mut tasks: FuturesUnordered<_> = frontier
                 .iter()
@@ -103,32 +119,33 @@ impl Resolver {
                         ga.clone(),
                         (node.coord.clone(), node.depth, node.order, node.scope),
                     );
+                } else {
+                    // Lost mediation — its children would only be relevant if its
+                    // version were chosen. The winning version's POM is/was visited
+                    // separately; skip propagating this branch's deps.
+                    continue;
                 }
 
-                // depMgmt from root-level POMs propagates as overrides.
+                // depMgmt and BOM imports from ROOT POMs become global overrides.
+                // Both are gated on depth == 0 (Maven semantics: only root POMs and
+                // root-imported BOMs participate in mediation).
                 if node.depth == 0 {
-                    for (ga, m) in &pom.managed {
+                    for (bga, m) in &pom.managed {
                         if !m.version.is_empty() {
-                            root_managed.entry(ga.clone()).or_insert(m.version.clone());
+                            root_managed.entry(bga.clone()).or_insert(m.version.clone());
                         }
                     }
-                }
-
-                // BOM imports: <dependency type=pom scope=import> inside dependencyManagement
-                // are already merged into pom.managed by build_effective for direct entries,
-                // but cross-POM imports require fetching that POM. v0.1 best-effort:
-                // walk pom.dependencies looking for type=pom scope=import.
-                for d in &pom.dependencies {
-                    if matches!(d.scope, Scope::Import) {
-                        let bom_v = effective_version(d, &pom, &root_managed);
-                        if let Some(v) = bom_v {
-                            if let Ok(bom_coord) = parse_dep_coord(d, &v) {
-                                if let Ok(bom) = self.effective_pom(&bom_coord).await {
-                                    for (ga, m) in &bom.managed {
-                                        if !m.version.is_empty() {
-                                            root_managed
-                                                .entry(ga.clone())
-                                                .or_insert(m.version.clone());
+                    for d in &pom.dependencies {
+                        if matches!(d.scope, Scope::Import) {
+                            if let Some(v) = effective_version(d, &pom, &root_managed) {
+                                if let Ok(bom_coord) = parse_dep_coord(d, &v) {
+                                    if let Ok(bom) = self.effective_pom(&bom_coord).await {
+                                        for (bga, m) in &bom.managed {
+                                            if !m.version.is_empty() {
+                                                root_managed
+                                                    .entry(bga.clone())
+                                                    .or_insert(m.version.clone());
+                                            }
                                         }
                                     }
                                 }
