@@ -1,0 +1,17 @@
+[package]
+name = "with-snapshot"
+version = "0.1.0"
+kotlin = "2.0.20"
+jvm_target = "17"
+edition = "2024"
+
+[[repositories]]
+name = "sonatype-snapshots"
+url = "https://s01.oss.sonatype.org/content/repositories/snapshots/"
+
+# SNAPSHOT artifacts are unstable and change over time.
+# Replace the placeholder coordinate below with the real package
+# you want to consume, then uncomment the block.
+#
+# [dependencies]
+# "your.org:your-pkg" = "1.0-SNAPSHOT"

@@ -58,26 +58,35 @@ Legend: ✅ done · 🚧 in progress · 🔮 planned · ❓ under discussion
 
 | Area | Item | Status |
 |---|---|---|
-| Build | Compiler daemon (the real fast-build feature) | 🔮 |
-| Build | Per-file fingerprint | 🔮 |
+| Import | `kargo import` reads `build.gradle.kts` (single-string + triple-arg forms) | ✅ |
+| DX | v0.2 review fixes: `--force` flag, source-deletion detection (fingerprint), watch storm prevention, miette diagnostics, file-locked install | ✅ |
+| Test | Test filters: pattern, `--tag`, `--exclude-tag`, `--method` | ✅ |
+| Registry | Custom registry schema in `kargo.toml` (auth field parsed) | ✅ |
+| Registry | Custom registries with auth — schema parsed, header injection in v0.4 | 🚧 |
+| Resolver | SNAPSHOT `maven-metadata` resolution — design doc + fixtures, parser in v0.4 | 🚧 |
+| Build | Compiler daemon — design doc only | 🚧 |
+| Build | Per-file fingerprint (still whole-package) | 🔮 |
 | Multiplatform | JVM + Kotlin/Native targets (KMP, Native) | 🔮 |
 | Multiplatform | Source-set hierarchy in `kargo.toml` (`[targets.jvm]`, `[targets.native]`) | 🔮 |
-| Import | `kargo import` reads `build.gradle.kts` and produces a `kargo.toml` | 🔮 |
 | Import | Read Gradle version catalogs (`libs.versions.toml`) | 🔮 |
-| Registry | Custom registries with auth (private Nexus/Artifactory) | 🔮 |
-| Registry | Authentication (env vars, `~/.kargo/credentials`) | 🔮 |
 | Android | ❓ Investigate AGP interop — likely deferred to v0.5+ | ❓ |
 
 **Exit criteria:** an existing single-module Gradle library can be imported and built by kargo without manual editing.
 
 ---
 
-## v0.4 — "It publishes"
+## v0.4 — "It finishes the ecosystem story, then publishes"
 
-**Theme:** close the loop — produce artifacts the rest of the JVM world can consume.
+**Theme:** finish the v0.3 partials, then close the loop — produce artifacts the rest of the JVM world can consume.
 
 | Area | Item | Status |
 |---|---|---|
+| Build | Compiler daemon (in-session JVM child) | 🔮 |
+| Registry | Custom registry auth header injection | 🔮 |
+| Resolver | SNAPSHOT `maven-metadata.xml` resolver | 🔮 |
+| Build | Per-source-file content fingerprint | 🔮 |
+| Multiplatform | KMP / Native (deferred) | 🔮 |
+| Import | Gradle version catalog reading | 🔮 |
 | Publish | Generate POM from `kargo.toml` | 🔮 |
 | Publish | Sign artifacts (GPG) and upload to Maven Central via Sonatype | 🔮 |
 | Publish | Sources & javadoc JARs | 🔮 |

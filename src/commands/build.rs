@@ -11,6 +11,10 @@ use crate::manifest::Manifest;
 use crate::status;
 
 pub fn run(release: bool) -> Result<()> {
+    run_with(release, false)
+}
+
+pub fn run_with(release: bool, force: bool) -> Result<()> {
     let cwd = env::current_dir()?;
     let manifest = Manifest::load(&cwd).context("not inside a kargo package")?;
     let lock = ensure_lock(&cwd)?;
@@ -18,16 +22,22 @@ pub fn run(release: bool) -> Result<()> {
     let profile = if release { "release" } else { "dev" };
     let target_dir = cwd.join("target").join(profile);
     let output_jar = target_dir.join(format!("{}.jar", manifest.package.name));
+    let fingerprint_path = target_dir.join(".fingerprint");
 
     let sources = kotlinc::collect_kt_sources(&cwd.join("src/main/kotlin"))?;
     if sources.is_empty() {
         anyhow::bail!("no .kt sources found in src/main/kotlin");
     }
 
-    // Incremental skip: if the output JAR is newer than every source, the
-    // manifest, and the lockfile, kotlinc has nothing to do. Saves ~1-2s of
-    // JVM startup on no-op rebuilds (the common case under --watch).
-    if !needs_rebuild(&output_jar, &sources, &cwd)? {
+    let classpath_paths = filter_stdlib(jar_classpath_from_lock(&lock)?);
+    let current_fp = Fingerprint::compute(&sources, &cwd, &classpath_paths, &manifest);
+
+    // Incremental skip — fingerprint catches source deletion, kotlinc upgrade,
+    // edition/jvm_target changes; mtime catches edits. Both must agree.
+    if !force
+        && !needs_rebuild(&output_jar, &sources, &cwd)?
+        && Fingerprint::matches_stamp(&fingerprint_path, &current_fp)?
+    {
         status::fresh(format!(
             "{} v{} (no changes)",
             manifest.package.name, manifest.package.version
@@ -44,15 +54,11 @@ pub fn run(release: bool) -> Result<()> {
         cwd.display()
     ));
 
-    // -include-runtime embeds kotlin-stdlib; drop the classpath copy to avoid
-    // duplicate-class link warnings.
-    let classpath = filter_stdlib(jar_classpath_from_lock(&lock)?);
-
     std::fs::create_dir_all(&target_dir)?;
 
     let spec = CompileSpec {
-        sources,
-        classpath,
+        sources: sources.clone(),
+        classpath: classpath_paths,
         output: output_jar.clone(),
         include_runtime: true,
         jvm_target: manifest.package.jvm_target.clone(),
@@ -62,6 +68,9 @@ pub fn run(release: bool) -> Result<()> {
     };
     kotlinc::compile(&spec)?;
 
+    // Persist the fingerprint after a successful build.
+    current_fp.write(&fingerprint_path)?;
+
     let elapsed = start.elapsed();
     status::finished(format!(
         "`{}` profile target(s) in {:.2}s",
@@ -70,6 +79,74 @@ pub fn run(release: bool) -> Result<()> {
     ));
     eprintln!("        Output: {}", output_jar.display());
     Ok(())
+}
+
+#[derive(Debug, serde::Serialize, serde::Deserialize, PartialEq)]
+struct Fingerprint {
+    kargo_version: String,
+    kotlin: String,
+    jvm_target: Option<String>,
+    edition: Option<String>,
+    source_files: Vec<String>,
+    classpath_hash: String,
+}
+
+impl Fingerprint {
+    fn compute(
+        sources: &[PathBuf],
+        cwd: &Path,
+        classpath: &[PathBuf],
+        manifest: &Manifest,
+    ) -> Self {
+        use sha2::{Digest, Sha256};
+        let mut source_files: Vec<String> = sources
+            .iter()
+            .map(|p| {
+                p.strip_prefix(cwd)
+                    .unwrap_or(p)
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect();
+        source_files.sort();
+        let mut h = Sha256::new();
+        let mut cp_strs: Vec<&str> = classpath.iter().map(|p| p.to_str().unwrap_or("")).collect();
+        cp_strs.sort();
+        for s in &cp_strs {
+            h.update(s.as_bytes());
+            h.update(b"\n");
+        }
+        let classpath_hash = hex::encode(h.finalize());
+        Self {
+            kargo_version: env!("CARGO_PKG_VERSION").to_string(),
+            kotlin: manifest.package.kotlin.clone(),
+            jvm_target: manifest.package.jvm_target.clone(),
+            edition: manifest.package.edition.clone(),
+            source_files,
+            classpath_hash,
+        }
+    }
+
+    fn matches_stamp(stamp: &Path, current: &Self) -> Result<bool> {
+        let raw = match std::fs::read_to_string(stamp) {
+            Ok(s) => s,
+            Err(_) => return Ok(false), // no stamp yet — needs rebuild
+        };
+        let prev: Self = match toml::from_str(&raw) {
+            Ok(p) => p,
+            Err(_) => return Ok(false), // corrupt stamp — rebuild
+        };
+        Ok(&prev == current)
+    }
+
+    fn write(&self, path: &Path) -> Result<()> {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        let body = toml::to_string_pretty(self).context("serializing fingerprint")?;
+        std::fs::write(path, body).context("writing fingerprint")?;
+        Ok(())
+    }
 }
 
 pub(crate) fn ensure_lock(cwd: &Path) -> Result<Lockfile> {

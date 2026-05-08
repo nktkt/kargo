@@ -1,0 +1,17 @@
+[package]
+name = "with-custom-registry"
+version = "0.1.0"
+kotlin = "2.0.20"
+jvm_target = "17"
+edition = "2024"
+
+[[repositories]]
+name = "maven-central"
+url = "https://repo.maven.apache.org/maven2/"
+
+[[repositories]]
+name = "internal-nexus"
+url = "https://nexus.example.com/repository/maven-releases"
+auth = "env:NEXUS_TOKEN"
+
+[dependencies]

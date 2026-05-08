@@ -9,6 +9,20 @@ use crate::kotlinc::{self, CompileSpec};
 use crate::manifest::Manifest;
 use crate::status;
 
+fn regex_escape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        if matches!(
+            c,
+            '.' | '*' | '+' | '?' | '(' | ')' | '[' | ']' | '{' | '}' | '|' | '^' | '$' | '\\'
+        ) {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out
+}
+
 const JUNIT_RUNNER: (&str, &str, &str) = (
     "org.junit.platform",
     "junit-platform-console-standalone",
@@ -16,6 +30,15 @@ const JUNIT_RUNNER: (&str, &str, &str) = (
 );
 
 pub fn run(filter: Option<&str>) -> Result<()> {
+    run_filtered(filter, &[], &[], &[])
+}
+
+pub fn run_filtered(
+    pattern: Option<&str>,
+    tags: &[String],
+    exclude_tags: &[String],
+    methods: &[String],
+) -> Result<()> {
     let cwd = env::current_dir()?;
     let manifest = Manifest::load(&cwd).context("not inside a kargo package")?;
     let lock = super::build::ensure_lock(&cwd)?;
@@ -90,10 +113,24 @@ pub fn run(filter: Option<&str>) -> Result<()> {
         "--class-path={}",
         kotlinc::join_classpath(&classpath)
     ));
-    cmd.arg("--scan-class-path");
     cmd.arg("--details=tree");
-    if let Some(f) = filter {
-        cmd.arg(format!("--include-classname={f}"));
+    // Build filters: positional pattern → --include-classname=.*<escaped>.*
+    if let Some(p) = pattern {
+        let escaped = regex_escape(p);
+        cmd.arg(format!("--include-classname=.*{escaped}.*"));
+    }
+    for t in tags {
+        cmd.arg(format!("--include-tag={t}"));
+    }
+    for t in exclude_tags {
+        cmd.arg(format!("--exclude-tag={t}"));
+    }
+    for m in methods {
+        cmd.arg(format!("--select-method={m}"));
+    }
+    // If no explicit selector, fall back to whole-classpath scan.
+    if methods.is_empty() {
+        cmd.arg("--scan-class-path");
     }
     let status = cmd
         .status()

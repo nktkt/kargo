@@ -5,6 +5,7 @@
 
 use anyhow::Result;
 use clap::{Parser, Subcommand};
+use std::process::ExitCode;
 
 mod cache;
 mod commands;
@@ -55,6 +56,9 @@ enum Command {
         /// Re-run on every source change
         #[arg(long)]
         watch: bool,
+        /// Force recompilation even if sources are unchanged
+        #[arg(short = 'f', long)]
+        force: bool,
     },
     /// Build and run the binary target
     Run {
@@ -67,8 +71,17 @@ enum Command {
     },
     /// Run all tests
     Test {
-        /// Optional filter on test names
+        /// Substring pattern matched against class FQCN (regex-escaped)
         filter: Option<String>,
+        /// Run only tests with the given JUnit @Tag (repeatable)
+        #[arg(long, value_name = "TAG")]
+        tag: Vec<String>,
+        /// Skip tests with the given JUnit @Tag (repeatable)
+        #[arg(long = "exclude-tag", value_name = "TAG")]
+        exclude_tag: Vec<String>,
+        /// Run an exact test method, FQCN#method (repeatable)
+        #[arg(long, value_name = "FQCN#METHOD")]
+        method: Vec<String>,
         /// Re-run on every source change
         #[arg(long)]
         watch: bool,
@@ -94,6 +107,14 @@ enum Command {
     Fmt,
     /// Lint sources
     Check,
+    /// Import a Gradle build.gradle.kts and produce a kargo.toml
+    Import {
+        /// Path to build.gradle.kts (defaults to ./build.gradle.kts)
+        path: Option<String>,
+        /// Overwrite an existing kargo.toml
+        #[arg(long)]
+        force: bool,
+    },
     /// Publish the package to a registry
     Publish {
         /// Registry name configured in kargo.toml
@@ -102,16 +123,41 @@ enum Command {
     },
 }
 
-fn main() -> Result<()> {
+fn main() -> ExitCode {
+    match run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            // If the failure originated from a malformed kargo.toml, render
+            // the miette `ManifestParseError` directly so the user gets a
+            // Cargo-style diagnostic with file:line info and a source span,
+            // not anyhow's plain "Caused by:" chain.
+            for cause in e.chain() {
+                if let Some(parse_err) = cause.downcast_ref::<manifest::ManifestParseError>() {
+                    let report = miette::Report::new(parse_err.clone());
+                    eprintln!("{report:?}");
+                    return ExitCode::FAILURE;
+                }
+            }
+            eprintln!("Error: {e:?}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run() -> Result<()> {
     let cli = Cli::parse();
     match cli.command {
         Command::New { name, lib } => commands::new::run(&name, lib),
         Command::Init { lib } => commands::init::run(lib),
-        Command::Build { release, watch } => {
+        Command::Build {
+            release,
+            watch,
+            force,
+        } => {
             if watch {
                 commands::watch::run(commands::watch::WatchAction::Build)
             } else {
-                commands::build::run(release)
+                commands::build::run_with(release, force)
             }
         }
         Command::Run { args, watch } => {
@@ -121,11 +167,17 @@ fn main() -> Result<()> {
                 commands::run::run(&args)
             }
         }
-        Command::Test { filter, watch } => {
+        Command::Test {
+            filter,
+            tag,
+            exclude_tag,
+            method,
+            watch,
+        } => {
             if watch {
                 commands::watch::run(commands::watch::WatchAction::Test)
             } else {
-                commands::test::run(filter.as_deref())
+                commands::test::run_filtered(filter.as_deref(), &tag, &exclude_tag, &method)
             }
         }
         Command::Add { coord, dev } => commands::add::run(&coord, dev),
@@ -134,6 +186,7 @@ fn main() -> Result<()> {
         Command::Clean => commands::clean::run(),
         Command::Fmt => commands::fmt::run(),
         Command::Check => commands::check::run(),
+        Command::Import { path, force } => commands::import::run(path.as_deref(), force),
         Command::Publish { registry } => commands::publish::run(&registry),
     }
 }

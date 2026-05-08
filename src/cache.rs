@@ -26,6 +26,23 @@ pub async fn ensure_dir(path: &Path) -> Result<()> {
         .with_context(|| format!("failed to create {}", path.display()))
 }
 
+/// Acquire an exclusive advisory lock on `~/.kargo/cache/.install.lock`.
+/// Multiple `kargo install` invocations against a shared cache serialise
+/// here. Returns a guard that releases on drop.
+pub fn install_lock() -> Result<fd_lock::RwLock<std::fs::File>> {
+    let lock_dir = root()?.join("cache");
+    std::fs::create_dir_all(&lock_dir)?;
+    let lock_path = lock_dir.join(".install.lock");
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(&lock_path)
+        .with_context(|| format!("opening {}", lock_path.display()))?;
+    Ok(fd_lock::RwLock::new(file))
+}
+
 /// Atomic write: writes to a sibling temp file then renames into place.
 /// Crash-safe within a single filesystem; concurrent writers race but each
 /// final state is fully-formed.

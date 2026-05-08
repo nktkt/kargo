@@ -47,7 +47,7 @@ That's it. No `settings.gradle.kts`. No `build.gradle.kts`. No wrapper scripts. 
 
 ## Status
 
-> 🚧 **v0.2 — incremental rebuild, --watch, SNAPSHOT support.** End-to-end builds work for simple Kotlin/JVM projects on macOS and Linux. Edge cases (BOM imports, version ranges, multi-platform) are documented limitations. See the [Roadmap](./ROADMAP.md) for v0.2+.
+> 🚧 v0.3 — kargo import, test filters, --force, miette errors.
 
 What works today:
 
@@ -63,6 +63,12 @@ What works today:
 - ✅ SNAPSHOT version support — resolves `-SNAPSHOT` artifacts from configured repositories
 - ✅ Lockfile sha256 — content-addressed integrity checks in `kargo.lock`
 - ✅ Path-traversal hardening — archive extraction rejects unsafe entry paths
+- ✅ `kargo build --force` / `-f` — bypass incremental skip
+- ✅ `kargo import` — convert build.gradle.kts → kargo.toml
+- ✅ `kargo test <pattern> --tag <tag> --method Class#method` — advanced filters
+- ✅ Fingerprint-based incremental — catches source deletion, classpath swaps
+- ✅ miette diagnostics — Cargo-style file/line/column on kargo.toml errors
+- ✅ Concurrent install lock — fd-lock advisory; safe shared cache
 - 🔮 `kargo publish` / `fmt` / `check` — planned for v0.4
 
 ## Quickstart
@@ -122,6 +128,14 @@ url  = "https://repo.maven.apache.org/maven2"
 
 ```bash
 kargo build --watch
+```
+
+### Quickstart — import from Gradle
+
+```bash
+cd existing-gradle-project/
+kargo import
+kargo run
 ```
 
 ## How it compares

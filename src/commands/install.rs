@@ -22,6 +22,22 @@ pub fn run() -> Result<()> {
 }
 
 async fn install_async(manifest: &Manifest, cwd: &std::path::Path) -> Result<()> {
+    // Advisory lock on ~/.kargo/cache/.install.lock — concurrent `kargo install`
+    // invocations against a shared cache serialise here. The lock guard is held
+    // for the whole resolve+download phase and released on drop.
+    let mut lock_handle = crate::cache::install_lock()?;
+    let try_first = lock_handle.try_write().is_ok();
+    if !try_first {
+        status::line(
+            "Blocking",
+            console::Color::Yellow,
+            "waiting for cache lock (another kargo install is running)",
+        );
+    }
+    let _guard = lock_handle
+        .write()
+        .map_err(|e| anyhow::anyhow!("failed to acquire cache lock: {e}"))?;
+
     status::updating("Maven Central index");
 
     let registry = Arc::new(Registry::central()?);

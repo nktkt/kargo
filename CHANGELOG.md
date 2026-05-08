@@ -7,6 +7,67 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-05-08
+
+### Added
+
+- `kargo build --force` / `-f` flag to bypass incremental skip.
+- `kargo import [path]` command — extracts dependencies from Gradle's
+  `build.gradle.kts`, writes `kargo.toml`. Supports `implementation`, `api`,
+  `compileOnly`, `runtimeOnly`, `testImplementation`, single-string and
+  three-arg coord forms; warns on `libs.*` version catalog and
+  `kotlin("stdlib")`.
+- `kargo test` advanced filters: positional pattern (regex-escaped, FQCN
+  substring), `--tag` (repeatable), `--exclude-tag`, `--method FQCN#method`
+  (repeatable).
+- Fingerprint stamp at `target/<profile>/.fingerprint` — catches source
+  deletion, `kotlinc` edition / `jvm_target` changes, and classpath swaps
+  that v0.2's mtime check missed.
+- Custom registry auth: `[[repositories]]` now accepts `auth = "env:VAR"` /
+  `"basic:user:pass"` / `"none"` and a `snapshots` flag (parsed; full
+  enforcement v0.4).
+- Advisory file lock at `~/.kargo/cache/.install.lock` (`fd-lock` crate) —
+  concurrent `kargo install` invocations against a shared cache serialise.
+- `miette` diagnostics for `kargo.toml` parse errors (file/line/column with
+  caret).
+- Watch storm prevention: `kargo.lock` removed from watched files; events
+  arriving during build are drained (`Arc<AtomicBool>` gate).
+- **Examples**: `with-snapshot`, `with-custom-registry`.
+- **Docs**: `docs/daemon-implementation.md`, `docs/auth.md`,
+  `docs/import.md`, `docs/test-filters.md`.
+- **Test fixtures**: `tests/fixtures/gradle/*` (six `build.gradle.kts`
+  variants), `tests/fixtures/snapshot/*`.
+
+### Changed
+
+- **API**: `Manifest::load` returns `miette` diagnostics with source spans
+  on parse error.
+- **API**: `Repository` struct now has `auth: Option<String>` and
+  `snapshots: bool` fields (both default).
+- **API**: `commands::test` exposes
+  `run_filtered(pattern, tags, exclude_tags, methods)` for the new filter
+  flags.
+
+### Fixed
+
+- **Watch**: Rebuild storm caused by `kargo.lock` writes triggering the
+  watcher.
+- **Build**: Source deletion not detected by mtime-only incremental check.
+
+### Known limitations
+
+These are tracked for future releases and are explicitly out of scope for
+0.3 (deferred to 0.4):
+
+- Kotlin compiler daemon: design at `docs/daemon-implementation.md` but not
+  yet wired (one-shot `kotlinc` per compile remains).
+- `-SNAPSHOT` `maven-metadata.xml` resolution: schema researched, parser
+  not yet integrated.
+- Custom registry auth: `kargo.toml` fields parsed, but auth headers not
+  yet sent to `reqwest`.
+- KMP / Native targets.
+- Gradle version catalog (`libs.versions.toml`) reading.
+
 ## [0.2.0] - 2026-05-08
 
 Second release: kargo gains a developer feedback loop with `--watch` and
@@ -125,7 +186,8 @@ These are tracked for future releases and are explicitly out of scope for 0.1:
 - `ROADMAP.md` outlining the v0.1 through v1.0 milestones.
 - Dual MIT / Apache-2.0 license.
 
-[Unreleased]: https://github.com/nktkt/kargo/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/nktkt/kargo/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/nktkt/kargo/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/nktkt/kargo/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/nktkt/kargo/compare/v0.0.1...v0.1.0
 [0.0.1]: https://github.com/nktkt/kargo/releases/tag/v0.0.1

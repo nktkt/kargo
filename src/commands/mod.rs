@@ -3,6 +3,7 @@ pub mod build;
 pub mod check;
 pub mod clean;
 pub mod fmt;
+pub mod import;
 pub mod init;
 pub mod install;
 pub mod new;

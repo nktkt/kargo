@@ -3,7 +3,9 @@ use notify::RecursiveMode;
 use notify_debouncer_mini::new_debouncer;
 use std::env;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
+use std::sync::Arc;
 use std::time::Duration;
 
 use crate::status;
@@ -22,10 +24,14 @@ pub fn run(action: WatchAction) -> Result<()> {
         anyhow::bail!("not inside a kargo package (no kargo.toml)");
     }
 
-    // Initial build (so the user sees the first result without editing anything).
+    let building = Arc::new(AtomicBool::new(false));
+
+    // Initial build.
+    building.store(true, Ordering::SeqCst);
     if let Err(e) = run_action(action) {
         status::error(format!("{e:#}"));
     }
+    building.store(false, Ordering::SeqCst);
 
     status::line(
         "Watching",
@@ -48,22 +54,29 @@ pub fn run(action: WatchAction) -> Result<()> {
             watch_paths.push(p);
         }
     }
-    for f in ["kargo.toml", "kargo.lock"] {
-        let p = cwd.join(f);
-        if p.exists() {
-            debouncer
-                .watcher()
-                .watch(&p, RecursiveMode::NonRecursive)
-                .ok();
-        }
-    }
+    // Watch only kargo.toml — kargo.lock is rewritten by `install` itself,
+    // which would create an infinite watch→build→install→watch loop.
+    debouncer
+        .watcher()
+        .watch(&manifest_path, RecursiveMode::NonRecursive)
+        .ok();
 
-    for events in rx {
+    for events in rx.iter() {
+        // Skip events that arrived during a previous build.
+        if building.load(Ordering::SeqCst) {
+            continue;
+        }
         match events {
             Ok(_batch) => {
+                building.store(true, Ordering::SeqCst);
                 if let Err(e) = run_action(action) {
                     status::error(format!("{e:#}"));
                 }
+                // Drain self-induced events (.kotlin_module files, lockfile rewrites
+                // by install) before re-arming the watcher.
+                while rx.try_recv().is_ok() {}
+                building.store(false, Ordering::SeqCst);
+
                 status::line(
                     "Watching",
                     console::Color::Cyan,
@@ -82,6 +95,6 @@ fn run_action(action: WatchAction) -> Result<()> {
     match action {
         WatchAction::Build => super::build::run(false),
         WatchAction::Run => super::run::run(&[]),
-        WatchAction::Test => super::test::run(None),
+        WatchAction::Test => super::test::run_filtered(None, &[], &[], &[]),
     }
 }
