@@ -1,0 +1,19 @@
+# Example kargo manifest. Copy this to the root of a new project as `kargo.toml`.
+
+[package]
+name = "my-app"
+version = "0.1.0"
+kotlin = "2.0.20"
+jvm_target = "17"
+edition = "2024"
+
+[dependencies]
+"io.ktor:ktor-server-core" = "2.3.12"
+"org.jetbrains.kotlinx:kotlinx-coroutines-core" = "1.8.1"
+
+[dev-dependencies]
+"org.junit.jupiter:junit-jupiter" = "5.10.2"
+
+[[repositories]]
+name = "central"
+url  = "https://repo.maven.apache.org/maven2"

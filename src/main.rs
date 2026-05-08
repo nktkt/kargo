@@ -1,0 +1,98 @@
+use anyhow::Result;
+use clap::{Parser, Subcommand};
+
+mod commands;
+mod manifest;
+
+#[derive(Parser)]
+#[command(
+    name = "kargo",
+    version,
+    about = "A fast, modern build tool and package manager for Kotlin",
+    long_about = "kargo — Cargo-style ergonomics and Bun-style speed for Kotlin.\n\
+                  Run `kargo <command> --help` for details."
+)]
+struct Cli {
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// Create a new kargo project in a new directory
+    New {
+        /// Project name (also the directory name)
+        name: String,
+        /// Create a library instead of a binary
+        #[arg(long)]
+        lib: bool,
+    },
+    /// Initialize a kargo project in the current directory
+    Init {
+        /// Create a library instead of a binary
+        #[arg(long)]
+        lib: bool,
+    },
+    /// Compile the project
+    Build {
+        /// Build with optimizations
+        #[arg(long)]
+        release: bool,
+    },
+    /// Build and run the binary target
+    Run {
+        /// Arguments forwarded to the program
+        #[arg(last = true)]
+        args: Vec<String>,
+    },
+    /// Run all tests
+    Test {
+        /// Optional filter on test names
+        filter: Option<String>,
+    },
+    /// Add a dependency to kargo.toml
+    Add {
+        /// Maven coordinate, e.g. "io.ktor:ktor-server-core:2.3.12"
+        coord: String,
+        /// Add to the dev (test) scope
+        #[arg(long)]
+        dev: bool,
+    },
+    /// Remove a dependency from kargo.toml
+    Remove {
+        /// Group:artifact (version omitted)
+        coord: String,
+    },
+    /// Resolve and download all dependencies
+    Install,
+    /// Remove build artifacts
+    Clean,
+    /// Format Kotlin sources via ktlint/ktfmt
+    Fmt,
+    /// Lint sources
+    Check,
+    /// Publish the package to a registry
+    Publish {
+        /// Registry name configured in kargo.toml
+        #[arg(long, default_value = "central")]
+        registry: String,
+    },
+}
+
+fn main() -> Result<()> {
+    let cli = Cli::parse();
+    match cli.command {
+        Command::New { name, lib } => commands::new::run(&name, lib),
+        Command::Init { lib } => commands::init::run(lib),
+        Command::Build { release } => commands::build::run(release),
+        Command::Run { args } => commands::run::run(&args),
+        Command::Test { filter } => commands::test::run(filter.as_deref()),
+        Command::Add { coord, dev } => commands::add::run(&coord, dev),
+        Command::Remove { coord } => commands::remove::run(&coord),
+        Command::Install => commands::install::run(),
+        Command::Clean => commands::clean::run(),
+        Command::Fmt => commands::fmt::run(),
+        Command::Check => commands::check::run(),
+        Command::Publish { registry } => commands::publish::run(&registry),
+    }
+}
